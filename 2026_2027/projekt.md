@@ -32,19 +32,64 @@ Każda osoba realizująca projekt musi samodzielnie zaimplementować **co najmni
 
 ### Tabela punktacji końcowej projektu (100 punktów)
 
-| Obszar | Oceniany element projektu | Maksimum |
-|---|---|---:|
-| **Kod (60 pkt)** | **Architektura domenowa, API i reguły biznesowe (LAB1):** poprawny podział odpowiedzialności (minimum 2 usługi na osobę), modele danych, walidacja (`422`), reguły biznesowe (`409`) i obsługa błędów (`404`) bez uszkodzenia stanu | 10 |
-| **Kod (60 pkt)** | **Trwałość danych i pamięć podręczna (LAB2):** poprawna obsługa sesji i transakcji SQLAlchemy, wzorzec *cache-aside* w Redis z `TTL`, unieważnianie po zmianie danych (także asynchronicznej) oraz odporność na awarię cache | 10 |
-| **Kod (60 pkt)** | **Odnajdywanie usług i komunikacja synchroniczna (LAB3):** poprawna rejestracja cyklu życia w Eurece, wywołania HTTP po nazwie logicznej, limity czasu i mapowanie błędów zależności (`404`, `502`, `503`) | 10 |
-| **Kod (60 pkt)** | **Wspólny punkt wejścia API Gateway (LAB4):** jawna konfiguracja tras `lb://` w Spring Cloud Gateway, dopasowanie ścieżek (`Path`), przekształcenie `StripPrefix`, nagłówek diagnostyczny i brak logiki biznesowej w bramce | 10 |
-| **Kod (60 pkt)** | **Komunikacja asynchroniczna przez RabbitMQ (LAB5):** publikacja trwałych zdarzeń po zatwierdzeniu zapisu, odbiór z `auto_ack=False` i jawnym `basic_ack`, idempotentność po `event_id` oraz unieważnienie cache po konsumpcji | 10 |
-| **Kod (60 pkt)** | **Konteneryzacja i testy automatyczne (LAB6):** poprawne `Dockerfile` (warstwy, *multi-stage*), `compose.yaml` (`expose`, `healthcheck`, `depends_on`, trwały wolumen) oraz przechodzące testy jednostkowe i integracyjne | 10 |
-| **Dokumentacja (40 pkt)** | **Opis domeny, granic odpowiedzialności (DDD) i diagramy architektury:** czytelne diagramy architektury kontenerowej oraz przepływów synchronicznych i asynchronicznych, tabela usług i właścicieli danych | 10 |
-| **Dokumentacja (40 pkt)** | **Specyfikacja kontraktów API i zdarzeń:** kompletna tabela tras bramki, opis endpointów REST (przykłady JSON, kody odpowiedzi) oraz specyfikacja ładunku zdarzeń RabbitMQ | 10 |
-| **Dokumentacja (40 pkt)** | **Instrukcja uruchomienia i weryfikacji:** powtarzalna procedura uruchomienia systemu w Docker Compose, wykonania testów automatycznych oraz zrzuty ekranu / logi potwierdzające działanie | 10 |
-| **Dokumentacja (40 pkt)** | **Analiza awarii, ograniczeń i źródeł dokumentacji (EK_03):** zestawienie wyników eksperymentów awarii z LAB1–LAB6, wykorzystane źródła dokumentacji technicznej, podział prac i informacja o weryfikacji AI | 10 |
-| **Razem** | **Kod źródłowy (60 pkt) + Dokumentacja (40 pkt)** | **100** |
+<table>
+  <thead>
+    <tr>
+      <th>Obszar</th>
+      <th>Oceniany element projektu</th>
+      <th style="text-align: right;">Maksimum</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td rowspan="6"><strong>Kod źródłowy<br/>(60 pkt)</strong></td>
+      <td><strong>Architektura domenowa, API i reguły biznesowe (LAB1):</strong> poprawny podział odpowiedzialności (minimum 2 usługi na osobę), modele danych, walidacja (<code>422</code>), reguły biznesowe (<code>409</code>) i obsługa błędów (<code>404</code>) bez uszkodzenia stanu</td>
+      <td style="text-align: right;">10</td>
+    </tr>
+    <tr>
+      <td><strong>Trwałość danych i pamięć podręczna (LAB2):</strong> poprawna obsługa sesji i transakcji SQLAlchemy, wzorzec <em>cache-aside</em> w Redis z <code>TTL</code>, unieważnianie po zmianie danych (także asynchronicznej) oraz odporność na awarię cache</td>
+      <td style="text-align: right;">10</td>
+    </tr>
+    <tr>
+      <td><strong>Odnajdywanie usług i komunikacja synchroniczna (LAB3):</strong> poprawna rejestracja cyklu życia w Eurece, wywołania HTTP po nazwie logicznej, limity czasu i mapowanie błędów zależności (<code>404</code>, <code>502</code>, <code>503</code>)</td>
+      <td style="text-align: right;">10</td>
+    </tr>
+    <tr>
+      <td><strong>Wspólny punkt wejścia API Gateway (LAB4):</strong> jawna konfiguracja tras <code>lb://</code> w Spring Cloud Gateway, dopasowanie ścieżek (<code>Path</code>), przekształcenie <code>StripPrefix</code>, nagłówek diagnostyczny i brak logiki biznesowej w bramce</td>
+      <td style="text-align: right;">10</td>
+    </tr>
+    <tr>
+      <td><strong>Komunikacja asynchroniczna przez RabbitMQ (LAB5):</strong> publikacja trwałych zdarzeń po zatwierdzeniu zapisu, odbiór z <code>auto_ack=False</code> i jawnym <code>basic_ack</code>, idempotentność po <code>event_id</code> oraz unieważnienie cache po konsumpcji</td>
+      <td style="text-align: right;">10</td>
+    </tr>
+    <tr>
+      <td><strong>Konteneryzacja i testy automatyczne (LAB6):</strong> poprawne <code>Dockerfile</code> (warstwy, <em>multi-stage</em>), <code>compose.yaml</code> (<code>expose</code>, <code>healthcheck</code>, <code>depends_on</code>, trwały wolumen) oraz przechodzące testy jednostkowe i integracyjne</td>
+      <td style="text-align: right;">10</td>
+    </tr>
+    <tr>
+      <td rowspan="4"><strong>Dokumentacja<br/>(40 pkt)</strong></td>
+      <td><strong>Opis domeny, granic odpowiedzialności (DDD) i diagramy architektury:</strong> czytelne diagramy architektury kontenerowej oraz przepływów synchronicznych i asynchronicznych, tabela usług i właścicieli danych</td>
+      <td style="text-align: right;">10</td>
+    </tr>
+    <tr>
+      <td><strong>Specyfikacja kontraktów API i zdarzeń:</strong> kompletna tabela tras bramki, opis endpointów REST (przykłady JSON, kody odpowiedzi) oraz specyfikacja ładunku zdarzeń RabbitMQ</td>
+      <td style="text-align: right;">10</td>
+    </tr>
+    <tr>
+      <td><strong>Instrukcja uruchomienia i weryfikacji:</strong> powtarzalna procedura uruchomienia systemu w Docker Compose, wykonania testów automatycznych oraz zrzuty ekranu / logi potwierdzające działanie</td>
+      <td style="text-align: right;">10</td>
+    </tr>
+    <tr>
+      <td><strong>Analiza awarii, ograniczeń i źródeł dokumentacji (EK_03):</strong> zestawienie wyników eksperymentów awarii z LAB1–LAB6, wykorzystane źródła dokumentacji technicznej, podział prac i informacja o weryfikacji AI</td>
+      <td style="text-align: right;">10</td>
+    </tr>
+    <tr>
+      <td><strong>Razem</strong></td>
+      <td><strong>Kod źródłowy (60 pkt) + Dokumentacja (40 pkt)</strong></td>
+      <td style="text-align: right;"><strong>100</strong></td>
+    </tr>
+  </tbody>
+</table>
 
 ### Skala ocen zgodnie z sylabusem przedmiotu
 
@@ -212,23 +257,23 @@ sequenceDiagram
     G-->>K: 200 OK
 </pre>
 
-### Diagram 4. Granice kontekstów domenowych (DDD) i własność danych
+### Diagram 4. Granice odpowiedzialności usług (DDD) i własność danych
 
-W dokumentacji należy również pokazać podział domeny na *Bounded Contexts*, wskazując, które encje i agregaty należą do której usługi oraz dlaczego żadna usługa nie sięga bezpośrednio do cudzej bazy danych:
+W dokumentacji należy również pokazać podział domeny na odrębne obszary odpowiedzialności (*Bounded Contexts*), wskazując, które obiekty domenowe i tabele danych należą do której usługi oraz dlaczego żadna usługa nie sięga bezpośrednio do cudzej bazy danych:
 
 <pre class="mermaid">
 flowchart LR
-    subgraph ContextA["Kontekst 1: Zarządzanie Paczkomatami (Locker Service)"]
+    subgraph ContextA["Obszar 1: Zarządzanie Paczkomatami (Locker Service)"]
         direction TB
-        AggA["Agregat: Locker<br/>- id, name, city, status<br/>- compartments (S/M/L, free/reserved/occupied)<br/>- placed_parcels_count"]
+        AggA["Obiekty domenowe: Locker + Compartment<br/>- id, name, city, status<br/>- compartments (S/M/L, free/reserved/occupied)<br/>- placed_parcels_count"]
         RuleA["Reguła biznesowa:<br/>dozwolone przejścia statusów skrytki"]
         StoreA[("Własna baza: locker.db<br/>+ własny prefiks w Redis")]
         AggA --- RuleA --- StoreA
     end
 
-    subgraph ContextB["Kontekst 2: Obsługa Przesyłek (Parcel Service)"]
+    subgraph ContextB["Obszar 2: Obsługa Przesyłek (Parcel Service)"]
         direction TB
-        AggB["Agregat: Parcel<br/>- id, locker_id, size<br/>- status (created/placed)<br/>- last_event_id"]
+        AggB["Obiekt domenowy: Parcel<br/>- id, locker_id, size<br/>- status (created/placed)<br/>- last_event_id"]
         RuleB["Reguła biznesowa:<br/>zakaz nadania do paczkomatu offline"]
         StoreB[("Własna baza: parcel.db")]
         AggB --- RuleB --- StoreB
@@ -266,12 +311,12 @@ Główny plik `README.md` w korzeniu repozytorium stanowi wizytówkę i przewodn
 
 ## 1. Autorzy i podział odpowiedzialności
 - **Autor 1 (Imię i Nazwisko, nr albumu):**
-  - Mikrousługa 1: `<nazwa-uslugi-1>` — odpowiedzialność, agregat, endpointy
-  - Mikrousługa 2: `<nazwa-uslugi-2>` — odpowiedzialność, agregat, endpointy
+  - Mikrousługa 1: `<nazwa-uslugi-1>` — odpowiedzialność biznesowa, własne dane (obiekty domenowe), endpointy
+  - Mikrousługa 2: `<nazwa-uslugi-2>` — odpowiedzialność biznesowa, własne dane (obiekty domenowe), endpointy
   - Wkład w infrastrukturę i testy: ...
 - **Autor 2 (Imię i Nazwisko, nr albumu — w przypadku pracy w parze):**
-  - Mikrousługa 3: `<nazwa-uslugi-3>` — odpowiedzialność, agregat, endpointy
-  - Mikrousługa 4: `<nazwa-uslugi-4>` — odpowiedzialność, agregat, endpointy
+  - Mikrousługa 3: `<nazwa-uslugi-3>` — odpowiedzialność biznesowa, własne dane (obiekty domenowe), endpointy
+  - Mikrousługa 4: `<nazwa-uslugi-4>` — odpowiedzialność biznesowa, własne dane (obiekty domenowe), endpointy
   - Wkład w infrastrukturę i testy: ...
 
 ## 2. Opis domeny biznesowej i granice kontekstów (DDD)
