@@ -86,17 +86,17 @@ W LAB3 druga usługa wywoływała pierwszą synchronicznie przez HTTP (`do_servi
 W RabbitMQ producent nigdy nie wysyła wiadomości bezpośrednio do kolejki. Wiadomość trafia najpierw do **wymiennika (*Exchange*)**, który na podstawie swojego typu (np. `topic` lub `direct`), **klucza routingu (*Routing Key*)** oraz zdefiniowanych **powiązań (*Bindings*)** kieruje kopię wiadomości do jednej lub wielu **kolejek (*Queues*)**.
 
 <pre class="mermaid">
-flowchart LR
+flowchart TB
     K["Klient HTTP"] -->|"1. POST /api/parcels"| G["API Gateway :8080"]
     G -->|"2. POST /parcels"| P["Parcel Service :8102<br/>(Producent zdarzenia)"]
-    P -->|"3. Synchroniczne sprawdzenie (LAB3)<br/>GET /lockers/KRK-1024"| L["Locker Service :8101<br/>(Konsument zdarzenia)"]
-    P -->|"4. basic_publish<br/>routing_key: parcel.placed"| EX[["Exchange: pawoom.events<br/>(topic, durable)"]]
+    P -->|"3. GET /lockers/KRK-1024"| L["Locker Service :8101<br/>(Konsument zdarzenia)"]
+    P -->|"4. basic_publish (parcel.placed)"| EX[["Exchange: pawoom.events<br/>(topic, durable)"]]
     EX -->|"Binding: parcel.placed"| Q[("Queue: locker.parcel-events<br/>(durable)")]
-    Q -->|"5. Pobranie wiadomości + basic_ack"| L
-    L -->|"6. Aktualizacja stanu + DEL cache"| DB[("SQLite + Redis<br/>(zasoby z LAB2)")]
-    G -.-> E["Eureka :8761"]
-    P -.-> E
-    L -.-> E
+    Q -->|"5. basic_get + basic_ack"| L
+    L -->|"6. Zapis + DEL cache"| DB[("SQLite + Redis<br/>(zasoby z LAB2)")]
+    G -.->|"fetch-registry"| E["Eureka :8761"]
+    P -.->|"rejestracja"| E
+    L -.->|"rejestracja"| E
 </pre>
 
 Znaczenie podstawowych pojęć konfiguracyjnych w RabbitMQ:

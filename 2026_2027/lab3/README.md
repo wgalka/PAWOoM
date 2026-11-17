@@ -101,7 +101,7 @@ sequenceDiagram
     Note over ServiceB: Klient przechowuje i okresowo odświeża kopię rejestru
 
     Client->>ServiceB: Żądanie endpointu
-    ServiceB->>ServiceB: Wybór adresu A z lokalnej kopii rejestru
+    Note over ServiceB: Wybór adresu A<br/>z kopii rejestru
     ServiceB->>ServiceA: Żądanie HTTP
     alt Usługa A odpowiada
         ServiceA-->>ServiceB: Odpowiedź HTTP

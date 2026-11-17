@@ -83,16 +83,16 @@ W LAB3 zewnętrzny klient HTTP musiał znać dokładny adres i port każdej mikr
 Poniższy diagram przedstawia pełny układ procesów łączący elementy z LAB2 (baza danych i cache), LAB3 (Eureka i dwie usługi) oraz LAB4 (API Gateway):
 
 <pre class="mermaid">
-flowchart LR
-    K["Klient HTTP"] -->|"GET /api/lockers/KRK-1024<br/>GET /api/delivery-check/KRK-1024"| G["API Gateway :8080"]
-    G -->|"/lockers/..."| L["Usługa 1 (Locker Service) :8101"]
-    G -->|"/delivery-check/..."| P["Usługa 2 (Parcel Service) :8102"]
-    P -->|"Bezpośrednie HTTP z LAB3<br/>GET /lockers/KRK-1024"| L
-    L --> DB[("SQLite (LAB2)<br/>trwały zapis danych")]
-    L <--> R[("Redis (LAB2)<br/>cache-aside")]
-    G -.->|"Pobieranie rejestru (fetch-registry)"| E["Eureka Server :8761"]
-    P -.->|"Rejestracja, heartbeat,<br/>pobieranie rejestru"| E
-    L -.->|"Rejestracja i heartbeat"| E
+flowchart TB
+    K["Klient HTTP"] -->|"/api/..."| G["API Gateway :8080"]
+    G -->|"lb://LOCKER-SERVICE"| L["Usługa 1 (Locker Service) :8101"]
+    G -->|"lb://PARCEL-SERVICE"| P["Usługa 2 (Parcel Service) :8102"]
+    P -->|"GET /lockers/KRK-1024"| L
+    L -->|"SQLAlchemy"| DB[("SQLite (LAB2)<br/>trwały zapis danych")]
+    L -->|"GET / SET / DEL"| R[("Redis (LAB2)<br/>cache-aside")]
+    G -.->|"fetch-registry"| E["Eureka Server :8761"]
+    P -.->|"rejestracja + rejestr"| E
+    L -.->|"rejestracja"| E
 </pre>
 
 Linie ciągłe oznaczają wywołania przesyłające dane domenowe i operacje biznesowe, natomiast linie przerywane oznaczają ruch administracyjny związany z rejestrem usług. Należy zwrócić uwagę na trzy zasady architektoniczne:
@@ -329,7 +329,7 @@ sequenceDiagram
     Note over P: Odnalezienie LOCKER-SERVICE<br/>w lokalnej kopii rejestru (LAB3)
     P->>L: GET /lockers/KRK-1024
     L-->>P: 200 OK + JSON paczkomatu
-    P-->>G: 200 OK + {"destination": "KRK-1024", "locker": {...}}
+    P-->>G: 200 OK + JSON (destination + locker)
     Note over G: Dołączenie nagłówka X-Gateway: lab4
     G-->>K: 200 OK + JSON + X-Gateway: lab4
 </pre>

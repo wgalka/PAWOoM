@@ -119,54 +119,38 @@ Diagram przedstawia granicę sieci wewnętrznej `Docker Compose`, jedyny opublik
 
 <pre class="mermaid">
 flowchart TB
-    Client["Klient zewnętrzny na hoście<br/>(Przeglądarka / curl / pytest)"]
+    Client["Klient na hoście (curl / pytest)<br/>Wejście: 127.0.0.1:8080"]
 
-    subgraph HostPorts["Porty opublikowane na hoście (127.0.0.1)"]
-        P8080["127.0.0.1:8080<br/>(Wejście API)"]
-        P8761["127.0.0.1:8761<br/>(Panel Eureka)"]
-        P15672["127.0.0.1:15672<br/>(Panel RabbitMQ)"]
-    end
-
-    Client -->|"HTTP /api/..."| P8080
-
-    subgraph DockerNetwork["Sieć wewnętrzna Docker Compose (DNS kontenerowy)"]
+    subgraph DockerNetwork["Sieć wewnętrzna Docker Compose"]
         GW["api-gateway (:8080)<br/>Spring Cloud Gateway<br/>StripPrefix=1, X-Gateway: lab4"]
-        EU["eureka (:8761)<br/>Eureka Server<br/>Rejestr instancji"]
-        RMQ[["rabbitmq (:5672 / :15672)<br/>Exchange: pawoom.events (topic)"]]
-        RD[("redis (:6379)<br/>Cache-aside (TTL, JSON)<br/>expose only")]
-
-        subgraph DomainServices["Mikrousługi domenowe (Python + FastAPI — expose only)"]
-            S1["Usługa 1: locker-service (:8101)<br/>Właściciel: paczkomaty i skrytki<br/>Konsument zdarzeń"]
-            S2["Usługa 2: parcel-service (:8102)<br/>Właściciel: paczki i nadania<br/>Producent zdarzeń"]
-        end
-
-        P8080 --> GW
-        P8761 -.-> EU
-        P15672 -.-> RMQ
-
-        GW -->|"1. lb://LOCKER-SERVICE<br/>GET/POST/PATCH /lockers"| S1
-        GW -->|"2. lb://PARCEL-SERVICE<br/>GET/POST /parcels"| S2
-
-        S2 -->|"3. Synchroniczne HTTP (LAB3)<br/>do_service('LOCKER-SERVICE')"| S1
-        S2 -->|"4. Publikacja AMQP (LAB5)<br/>routing_key: parcel.placed"| RMQ
-        RMQ -->|"5. Konsumpcja z kolejki + ACK<br/>queue: locker.parcel-events"| S1
-
-        S1 <-->|"GET / SET / DEL klucza"| RD
-        S1 -.->|"Rejestracja + heartbeat<br/>INSTANCE_HOST=locker-service"| EU
-        S2 -.->|"Rejestracja + heartbeat + pobranie rejestru<br/>INSTANCE_HOST=parcel-service"| EU
-        GW -.->|"Pobieranie rejestru (fetch-registry)"| EU
+        EU["eureka (:8761)<br/>Eureka Server (rejestr usług)"]
+        S1["locker-service (:8101 — expose)<br/>Właściciel: paczkomaty i skrytki<br/>Konsument zdarzeń"]
+        S2["parcel-service (:8102 — expose)<br/>Właściciel: paczki i nadania<br/>Producent zdarzeń"]
+        RMQ[["rabbitmq (:5672 / :15672)<br/>Exchange: pawoom.events<br/>Queue: locker.parcel-events"]]
+        RD[("redis (:6379 — expose)<br/>Cache-aside (TTL, JSON)")]
     end
 
-    subgraph Volumes["Trwałe wolumeny Docker (poza cyklem życia kontenerów)"]
-        V1[("Wolumen: locker_data<br/>/data/locker.db (SQLite)")]
-        V2[("Wolumen: parcel_data<br/>/data/parcel.db (SQLite)")]
-    end
+    V1[("Wolumen Docker: locker_data<br/>/data/locker.db (SQLite)")]
+    V2[("Wolumen Docker: parcel_data<br/>/data/parcel.db (SQLite)")]
 
-    S1 -->|"Transakcje SQLAlchemy"| V1
-    S2 -->|"Transakcje SQLAlchemy"| V2
+    Client -->|"HTTP /api/..."| GW
+    GW -->|"lb://LOCKER-SERVICE"| S1
+    GW -->|"lb://PARCEL-SERVICE"| S2
+    GW -.->|"pobranie rejestru"| EU
+
+    S2 -->|"HTTP (LAB3)"| S1
+    S2 -->|"AMQP publish"| RMQ
+    RMQ -->|"AMQP consume + ACK"| S1
+
+    S1 -.->|"rejestracja"| EU
+    S2 -.->|"rejestracja"| EU
+
+    S1 -->|"GET / SET / DEL"| RD
+    S1 -->|"SQLAlchemy"| V1
+    S2 -->|"SQLAlchemy"| V2
 </pre>
 
-*(W przypadku pracy w dwuosobowej parze blok `Mikrousługi domenowe` na diagramie powinien obejmować wszystkie cztery usługi pary, np. `service-a`, `service-b`, `service-c`, `service-d`, wraz z ich powiązaniami HTTP i kolejkami RabbitMQ).*
+*(W przypadku pracy w dwuosobowej parze sieć wewnętrzna na diagramie powinna obejmować wszystkie cztery mikrousługi domenowe pary, np. `service-a`, `service-b`, `service-c`, `service-d`, wraz z ich powiązaniami HTTP i kolejkami RabbitMQ).*
 
 ### Diagram 2. Przepływ synchroniczny: API Gateway, Eureka, *cache-aside* w Redis i baza SQLite
 
@@ -175,40 +159,38 @@ Diagram sekwencji wyjaśnia, co dzieje się podczas odczytu i wywołania między
 <pre class="mermaid">
 sequenceDiagram
     autonumber
-    actor K as Klient HTTP
-    participant G as API Gateway (:8080)
-    participant E as Eureka Server (:8761)
-    participant S2 as Usługa 2 (Parcel Service :8102)
-    participant S1 as Usługa 1 (Locker Service :8101)
-    participant R as Redis Cache (:6379)
-    participant DB as Baza SQLite (/data/*.db)
+    actor K as Klient
+    participant G as Gateway :8080
+    participant E as Eureka :8761
+    participant S2 as Parcel :8102
+    participant S1 as Locker :8101
+    participant R as Redis :6379
+    participant DB as SQLite
 
-    Note over G,S1: Inicjalizacja: usługi rejestrują się w Eurece, a Gateway i Usługa 2 pobierają kopię rejestru
-    S1->>E: Rejestracja (LOCKER-SERVICE -> locker-service:8101)
-    S2->>E: Rejestracja (PARCEL-SERVICE -> parcel-service:8102) i pobranie rejestru
-    G->>E: Pobranie listy instancji (fetch-registry)
+    S1->>E: Rejestracja LOCKER-SERVICE
+    S2->>E: Rejestracja i pobranie rejestru
+    G->>E: Pobranie rejestru (fetch-registry)
 
     K->>G: GET /api/delivery-check/KRK-1024
-    Note over G: Dopasowanie Path=/api/delivery-check/**<br/>StripPrefix=1 -> /delivery-check/KRK-1024<br/>Rozwiązanie lb://PARCEL-SERVICE
+    Note over G: StripPrefix=1<br/>lb://PARCEL-SERVICE
     G->>S2: GET /delivery-check/KRK-1024
-    Note over S2: Wybór adresu LOCKER-SERVICE<br/>z lokalnej kopii rejestru Eureki
+    Note over S2: Adres LOCKER-SERVICE<br/>z kopii rejestru
     S2->>S1: GET /lockers/KRK-1024
 
-    S1->>R: GET klucz (lab2:...:locker:KRK-1024)
-    alt Cache HIT (wpis w Redis jest aktualny)
-        R-->>S1: Dane JSON z pamięci podręcznej
-        S1-->>S2: 200 OK + JSON (X-Cache: HIT)
-    else Cache MISS (brak wpisu w Redis)
-        R-->>S1: None
-        S1->>DB: SELECT * FROM lockers WHERE id = 'KRK-1024'
-        DB-->>S1: Rekord z bazy danych
-        S1->>R: SET klucz + JSON z czasem życia TTL
-        S1-->>S2: 200 OK + JSON (X-Cache: MISS)
+    S1->>R: GET klucz KRK-1024
+    alt HIT w cache
+        R-->>S1: JSON z Redis
+        S1-->>S2: 200 OK (X-Cache: HIT)
+    else MISS w cache
+        R-->>S1: Brak wpisu
+        S1->>DB: SELECT KRK-1024
+        DB-->>S1: Rekord z bazy
+        S1->>R: SET klucz (TTL)
+        S1-->>S2: 200 OK (X-Cache: MISS)
     end
 
-    S2-->>G: 200 OK + zagregowany wynik
-    Note over G: Dołączenie nagłówka X-Gateway: lab4
-    G-->>K: 200 OK + JSON (X-Gateway: lab4)
+    S2-->>G: 200 OK + dane paczkomatu
+    G-->>K: 200 OK (X-Gateway: lab4)
 </pre>
 
 ### Diagram 3. Przepływ asynchroniczny: RabbitMQ, idempotentny konsument i unieważnienie cache
@@ -218,42 +200,42 @@ Diagram sekwencji pokazuje rozdzielenie czasowe producenta i konsumenta, rolę w
 <pre class="mermaid">
 sequenceDiagram
     autonumber
-    actor K as Klient HTTP
-    participant G as API Gateway (:8080)
-    participant S2 as Producent (Parcel Service :8102)
-    participant RMQ as RabbitMQ (Exchange + Queue)
-    participant S1 as Konsument (Locker Service :8101)
-    participant DB as Baza SQLite (Usługa 1)
-    participant R as Redis Cache (:6379)
+    actor K as Klient
+    participant G as Gateway :8080
+    participant S2 as Producent :8102
+    participant RMQ as RabbitMQ :5672
+    participant S1 as Konsument :8101
+    participant DB as SQLite
+    participant R as Redis :6379
 
-    K->>G: POST /api/parcels (JSON nadania paczki)
+    K->>G: POST /api/parcels
     G->>S2: POST /parcels
-    S2->>S2: 1. Walidacja Pydantic (422) i reguła biznesowa (409)
-    S2->>S1: 2. Synchroniczne sprawdzenie dostępności paczkomatu (HTTP)
-    S1-->>S2: 200 OK (status: online)
-    S2->>S2: 3. Zapis paczki we własnej bazie i utworzenie zdarzenia (event_id)
-    S2->>RMQ: 4. basic_publish(exchange='pawoom.events', routing_key='parcel.placed', Persistent)
-    S2-->>G: 201 Created (zwrócenie odpowiedzi bez czekania na konsumenta)
+    Note over S2: Walidacja (422)<br/>i reguła (409)
+    S2->>S1: GET /lockers/KRK-1024
+    S1-->>S2: 200 OK (online)
+    Note over S2: Zapis paczki<br/>i utworzenie event_id
+    S2->>RMQ: basic_publish (parcel.placed)
+    S2-->>G: 201 Created
     G-->>K: 201 Created (X-Gateway: lab4)
 
-    Note over RMQ: Wiadomość oczekuje w trwałej kolejce<br/>locker.parcel-events (Ready: 1)
+    Note over RMQ: Kolejka locker.parcel-events<br/>(wiadomość Ready: 1)
 
-    K->>G: Wyzwolenie odbioru / pętla konsumenta
+    K->>G: POST /api/lockers/consume
     G->>S1: POST /events/consume
-    S1->>RMQ: basic_get(queue='locker.parcel-events', auto_ack=False)
-    RMQ-->>S1: Dostarczenie wiadomości JSON (event_id, locker_id, parcel_id)
+    S1->>RMQ: basic_get (auto_ack=False)
+    RMQ-->>S1: Zdarzenie JSON (event_id)
 
-    alt Zdarzenie o tym event_id było już przetworzone (duplikat)
-        S1->>S1: Pominięcie ponownej zmiany stanu (idempotentność)
-        S1->>RMQ: basic_ack(delivery_tag)
-    else Nowe zdarzenie (pierwsze dostarczenie)
-        S1->>DB: BEGIN -> aktualizacja licznika + zapis event_id -> COMMIT
-        DB-->>S1: Transakcja zatwierdzona
-        S1->>R: DEL klucz (unieważnienie przestarzałego wpisu w cache)
-        R-->>S1: Klucz usunięty
-        S1->>RMQ: basic_ack(delivery_tag) — usunięcie wiadomości z kolejki
+    alt Duplikat event_id
+        Note over S1: Pominięcie zapisu<br/>(idempotentność)
+        S1->>RMQ: basic_ack
+    else Nowy event_id
+        S1->>DB: Zapis zmiany + event_id (COMMIT)
+        DB-->>S1: Zatwierdzono
+        S1->>R: DEL klucz KRK-1024
+        R-->>S1: Usunięto z cache
+        S1->>RMQ: basic_ack
     end
-    S1-->>G: 200 OK (consumed_messages: 1)
+    S1-->>G: 200 OK (consumed: 1)
     G-->>K: 200 OK
 </pre>
 
@@ -262,25 +244,23 @@ sequenceDiagram
 W dokumentacji należy również pokazać podział domeny na odrębne obszary odpowiedzialności (*Bounded Contexts*), wskazując, które obiekty domenowe i tabele danych należą do której usługi oraz dlaczego żadna usługa nie sięga bezpośrednio do cudzej bazy danych:
 
 <pre class="mermaid">
-flowchart LR
-    subgraph ContextA["Obszar 1: Zarządzanie Paczkomatami (Locker Service)"]
-        direction TB
-        AggA["Obiekty domenowe: Locker + Compartment<br/>- id, name, city, status<br/>- compartments (S/M/L, free/reserved/occupied)<br/>- placed_parcels_count"]
-        RuleA["Reguła biznesowa:<br/>dozwolone przejścia statusów skrytki"]
-        StoreA[("Własna baza: locker.db<br/>+ własny prefiks w Redis")]
-        AggA --- RuleA --- StoreA
-    end
-
+flowchart TB
     subgraph ContextB["Obszar 2: Obsługa Przesyłek (Parcel Service)"]
-        direction TB
-        AggB["Obiekt domenowy: Parcel<br/>- id, locker_id, size<br/>- status (created/placed)<br/>- last_event_id"]
+        AggB["Obiekt domenowy: Parcel<br/>id, locker_id, size, status"]
         RuleB["Reguła biznesowa:<br/>zakaz nadania do paczkomatu offline"]
         StoreB[("Własna baza: parcel.db")]
-        AggB --- RuleB --- StoreB
+        AggB --> RuleB --> StoreB
     end
 
-    ContextB -->|"Kontrakt synchroniczny REST:<br/>GET /lockers/{id}"| ContextA
-    ContextB -.->|"Kontrakt zdarzeniowy AMQP:<br/>ParcelPlaced (event_id, locker_id)"| ContextA
+    subgraph ContextA["Obszar 1: Zarządzanie Paczkomatami (Locker Service)"]
+        AggA["Obiekty domenowe: Locker + Compartment<br/>id, name, city, status, placed_parcels_count"]
+        RuleA["Reguła biznesowa:<br/>dozwolone przejścia statusów skrytki"]
+        StoreA[("Własna baza: locker.db<br/>+ własny prefiks w Redis")]
+        AggA --> RuleA --> StoreA
+    end
+
+    AggB -->|"REST: GET /lockers/{id}"| AggA
+    AggB -.->|"AMQP: ParcelPlaced (event_id)"| AggA
 </pre>
 
 ### Jak wyeksportować własne diagramy i zrzuty ekranu do katalogu `docs/img/`

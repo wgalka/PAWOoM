@@ -81,7 +81,7 @@ sequenceDiagram
     rect rgb(241, 250, 238)
         Note over K,B: Zmiana — commit w bazie przed unieważnieniem cache
         K->>U: PUT/PATCH /zasób/{id}
-        U->>U: Walidacja reguły biznesowej
+        Note over U: Walidacja reguły biznesowej
         alt Reguła odrzucona
             U-->>K: błąd — stan bazy bez zmian
         else Reguła spełniona

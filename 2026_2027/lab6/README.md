@@ -111,8 +111,8 @@ Aby komunikacja w `Docker Compose` działała poprawnie, należy skonfigurować 
 3. **Zgłoszenie nazwy kontenerowej do Eureki (`INSTANCE_HOST` / `INSTANCE_IP`):** usługa rejestrująca się w Eurece nie może zgłaszać `INSTANCE_HOST=localhost`, ponieważ inny kontener (np. `api-gateway` lub druga usługa) po pobraniu takiego wpisu z Eureki próbowałby łączyć się z własnym `localhost`. W `compose.yaml` dla każdej usługi należy ustawić `INSTANCE_HOST` oraz `INSTANCE_IP` na jej nazwę usługi w sieci Docker Compose (np. `INSTANCE_HOST: locker-service`, `INSTANCE_IP: locker-service`).
 
 <pre class="mermaid">
-flowchart LR
-    Client["Klient na hoście<br/>(curl / pytest)"] -->|"127.0.0.1:8080"| GW
+flowchart TB
+    Client["Klient na hoście (curl / pytest)"] -->|"127.0.0.1:8080"| GW
 
     subgraph DockerNet["Sieć wewnętrzna Docker Compose"]
         GW["api-gateway :8080"]
@@ -122,19 +122,19 @@ flowchart LR
         RD[("redis :6379<br/>(expose only)")]
         RMQ[["rabbitmq :5672 / :15672"]]
 
-        GW -->|"lb://LOCKER-SERVICE<br/>(http://locker-service:8101)"| S1
-        GW -->|"lb://PARCEL-SERVICE<br/>(http://parcel-service:8102)"| S2
-        S2 -->|"HTTP do usługi odnalezionej w Eurece<br/>http://locker-service:8101"| S1
-        S2 -->|"AMQP: rabbitmq:5672"| RMQ
-        RMQ -->|"Odbiór i przetwarzanie + ACK"| S1
-        S1 <-->|"redis:6379"| RD
-        S1 -.->|"http://eureka:8761"| EU
-        S2 -.->|"http://eureka:8761"| EU
-        GW -.->|"http://eureka:8761/eureka/"| EU
+        GW -->|"lb://LOCKER-SERVICE"| S1
+        GW -->|"lb://PARCEL-SERVICE"| S2
+        S2 -->|"HTTP (Eureka)"| S1
+        S2 -->|"AMQP publish"| RMQ
+        RMQ -->|"AMQP consume + ACK"| S1
+        S1 -->|"GET / SET / DEL"| RD
+        S1 -.->|"rejestracja"| EU
+        S2 -.->|"rejestracja"| EU
+        GW -.->|"fetch-registry"| EU
     end
 
     VOL[("Nazwany wolumen Docker<br/>locker_data (/data/locker.db)")]
-    S1 --> VOL
+    S1 -->|"SQLAlchemy"| VOL
 </pre>
 
 ### Od `Docker Compose` do `Kubernetes` i skalowania horyzontalnego
