@@ -117,10 +117,10 @@ flowchart TB
     subgraph DockerNet["Sieć wewnętrzna Docker Compose"]
         GW["api-gateway :8080"]
         EU["eureka :8761"]
-        S1["locker-service :8101<br/>(expose only)"]
-        S2["parcel-service :8102<br/>(expose only)"]
-        RD[("redis :6379<br/>(expose only)")]
-        RMQ[["rabbitmq :5672 / :15672"]]
+        S1["locker-service :8101 (expose only)"]
+        S2["parcel-service :8102 (expose only)"]
+        RD[("redis :6379 (expose only)")]
+        RMQ["rabbitmq :5672 / :15672"]
 
         GW -->|"lb://LOCKER-SERVICE"| S1
         GW -->|"lb://PARCEL-SERVICE"| S2
@@ -133,7 +133,7 @@ flowchart TB
         GW -.->|"fetch-registry"| EU
     end
 
-    VOL[("Nazwany wolumen Docker<br/>locker_data (/data/locker.db)")]
+    VOL[("Wolumen Docker: locker_data (/data/locker.db)")]
     S1 -->|"SQLAlchemy"| VOL
 </pre>
 

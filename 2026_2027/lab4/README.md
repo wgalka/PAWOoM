@@ -88,8 +88,8 @@ flowchart TB
     G -->|"lb://LOCKER-SERVICE"| L["Usługa 1 (Locker Service) :8101"]
     G -->|"lb://PARCEL-SERVICE"| P["Usługa 2 (Parcel Service) :8102"]
     P -->|"GET /lockers/KRK-1024"| L
-    L -->|"SQLAlchemy"| DB[("SQLite (LAB2)<br/>trwały zapis danych")]
-    L -->|"GET / SET / DEL"| R[("Redis (LAB2)<br/>cache-aside")]
+    L -->|"SQLAlchemy"| DB[("SQLite (LAB2 — trwały zapis)")]
+    L -->|"GET / SET / DEL"| R[("Redis (LAB2 — cache-aside)")]
     G -.->|"fetch-registry"| E["Eureka Server :8761"]
     P -.->|"rejestracja + rejestr"| E
     L -.->|"rejestracja"| E
@@ -324,13 +324,13 @@ sequenceDiagram
     participant P as Parcel Service (:8102)
     participant L as Locker Service (:8101)
     K->>G: GET /api/delivery-check/KRK-1024
-    Note over G: 1. Predicate Path=/api/delivery-check/**<br/>2. Filtr StripPrefix=1<br/>3. Wybór instancji lb://PARCEL-SERVICE
+    Note over K,G: Dopasowanie Path, filtr StripPrefix=1, wybór lb://PARCEL-SERVICE
     G->>P: GET /delivery-check/KRK-1024
-    Note over P: Odnalezienie LOCKER-SERVICE<br/>w lokalnej kopii rejestru (LAB3)
+    Note over G,P: Wybór adresu LOCKER-SERVICE z kopii rejestru (LAB3)
     P->>L: GET /lockers/KRK-1024
     L-->>P: 200 OK + JSON paczkomatu
     P-->>G: 200 OK + JSON (destination + locker)
-    Note over G: Dołączenie nagłówka X-Gateway: lab4
+    Note over K,G: Dołączenie nagłówka X-Gateway: lab4
     G-->>K: 200 OK + JSON + X-Gateway: lab4
 </pre>
 

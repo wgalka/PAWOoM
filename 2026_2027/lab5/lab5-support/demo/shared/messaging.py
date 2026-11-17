@@ -73,7 +73,7 @@ class RabbitEventBroker:
 
         params = pika.URLParameters(self.amqp_url)
         params.socket_timeout = 2.0
-        params.BlockedConnectionTimeout = 2.0
+        params.blocked_connection_timeout = 2.0
         try:
             return pika.BlockingConnection(params)
         except Exception as exc:

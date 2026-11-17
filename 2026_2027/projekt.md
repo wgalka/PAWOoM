@@ -119,24 +119,24 @@ Diagram przedstawia granicę sieci wewnętrznej `Docker Compose`, jedyny opublik
 
 <pre class="mermaid">
 flowchart TB
-    Client["Klient na hoście (curl / pytest)<br/>Wejście: 127.0.0.1:8080"]
+    Client["Klient na hoście (127.0.0.1:8080)"]
 
     subgraph DockerNetwork["Sieć wewnętrzna Docker Compose"]
-        GW["api-gateway (:8080)<br/>Spring Cloud Gateway<br/>StripPrefix=1, X-Gateway: lab4"]
-        EU["eureka (:8761)<br/>Eureka Server (rejestr usług)"]
-        S1["locker-service (:8101 — expose)<br/>Właściciel: paczkomaty i skrytki<br/>Konsument zdarzeń"]
-        S2["parcel-service (:8102 — expose)<br/>Właściciel: paczki i nadania<br/>Producent zdarzeń"]
-        RMQ[["rabbitmq (:5672 / :15672)<br/>Exchange: pawoom.events<br/>Queue: locker.parcel-events"]]
-        RD[("redis (:6379 — expose)<br/>Cache-aside (TTL, JSON)")]
+        GW["api-gateway :8080 (StripPrefix=1, X-Gateway)"]
+        EU["eureka :8761 (Eureka Server)"]
+        S1["locker-service :8101 (expose — konsument)"]
+        S2["parcel-service :8102 (expose — producent)"]
+        RMQ["rabbitmq :5672 (Exchange: pawoom.events)"]
+        RD[("redis :6379 (expose — cache-aside)")]
     end
 
-    V1[("Wolumen Docker: locker_data<br/>/data/locker.db (SQLite)")]
-    V2[("Wolumen Docker: parcel_data<br/>/data/parcel.db (SQLite)")]
+    V1[("Wolumen: locker_data (/data/locker.db)")]
+    V2[("Wolumen: parcel_data (/data/parcel.db)")]
 
     Client -->|"HTTP /api/..."| GW
     GW -->|"lb://LOCKER-SERVICE"| S1
     GW -->|"lb://PARCEL-SERVICE"| S2
-    GW -.->|"pobranie rejestru"| EU
+    GW -.->|"fetch-registry"| EU
 
     S2 -->|"HTTP (LAB3)"| S1
     S2 -->|"AMQP publish"| RMQ
@@ -172,9 +172,9 @@ sequenceDiagram
     G->>E: Pobranie rejestru (fetch-registry)
 
     K->>G: GET /api/delivery-check/KRK-1024
-    Note over G: StripPrefix=1<br/>lb://PARCEL-SERVICE
+    Note over G,S2: StripPrefix=1 oraz wybór instancji lb://PARCEL-SERVICE
     G->>S2: GET /delivery-check/KRK-1024
-    Note over S2: Adres LOCKER-SERVICE<br/>z kopii rejestru
+    Note over S2,S1: Wybór adresu LOCKER-SERVICE z kopii rejestru
     S2->>S1: GET /lockers/KRK-1024
 
     S1->>R: GET klucz KRK-1024
@@ -210,15 +210,15 @@ sequenceDiagram
 
     K->>G: POST /api/parcels
     G->>S2: POST /parcels
-    Note over S2: Walidacja (422)<br/>i reguła (409)
+    Note over G,S2: Walidacja danych (422) i reguły biznesowej (409)
     S2->>S1: GET /lockers/KRK-1024
-    S1-->>S2: 200 OK (online)
-    Note over S2: Zapis paczki<br/>i utworzenie event_id
+    S1-->>S2: 200 OK (status: online)
+    Note over S2,RMQ: Zapis paczki i utworzenie zdarzenia z event_id
     S2->>RMQ: basic_publish (parcel.placed)
     S2-->>G: 201 Created
     G-->>K: 201 Created (X-Gateway: lab4)
 
-    Note over RMQ: Kolejka locker.parcel-events<br/>(wiadomość Ready: 1)
+    Note over RMQ,S1: Kolejka locker.parcel-events przechowuje wiadomość (Ready: 1)
 
     K->>G: POST /api/lockers/consume
     G->>S1: POST /events/consume
@@ -226,7 +226,7 @@ sequenceDiagram
     RMQ-->>S1: Zdarzenie JSON (event_id)
 
     alt Duplikat event_id
-        Note over S1: Pominięcie zapisu<br/>(idempotentność)
+        Note over RMQ,S1: Pominięcie ponownego zapisu (idempotentność)
         S1->>RMQ: basic_ack
     else Nowy event_id
         S1->>DB: Zapis zmiany + event_id (COMMIT)
@@ -246,16 +246,16 @@ W dokumentacji należy również pokazać podział domeny na odrębne obszary od
 <pre class="mermaid">
 flowchart TB
     subgraph ContextB["Obszar 2: Obsługa Przesyłek (Parcel Service)"]
-        AggB["Obiekt domenowy: Parcel<br/>id, locker_id, size, status"]
-        RuleB["Reguła biznesowa:<br/>zakaz nadania do paczkomatu offline"]
-        StoreB[("Własna baza: parcel.db")]
+        AggB["Obiekt domenowy: Parcel (id, locker_id, size, status)"]
+        RuleB["Reguła biznesowa: zakaz nadania do paczkomatu offline"]
+        StoreB[("Własna baza danych: parcel.db")]
         AggB --> RuleB --> StoreB
     end
 
     subgraph ContextA["Obszar 1: Zarządzanie Paczkomatami (Locker Service)"]
-        AggA["Obiekty domenowe: Locker + Compartment<br/>id, name, city, status, placed_parcels_count"]
-        RuleA["Reguła biznesowa:<br/>dozwolone przejścia statusów skrytki"]
-        StoreA[("Własna baza: locker.db<br/>+ własny prefiks w Redis")]
+        AggA["Obiekty domenowe: Locker oraz Compartment"]
+        RuleA["Reguła biznesowa: dozwolone przejścia statusów skrytki"]
+        StoreA[("Własna baza: locker.db + własny prefiks w Redis")]
         AggA --> RuleA --> StoreA
     end
 

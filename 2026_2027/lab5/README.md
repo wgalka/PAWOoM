@@ -88,12 +88,12 @@ W RabbitMQ producent nigdy nie wysyła wiadomości bezpośrednio do kolejki. Wia
 <pre class="mermaid">
 flowchart TB
     K["Klient HTTP"] -->|"1. POST /api/parcels"| G["API Gateway :8080"]
-    G -->|"2. POST /parcels"| P["Parcel Service :8102<br/>(Producent zdarzenia)"]
-    P -->|"3. GET /lockers/KRK-1024"| L["Locker Service :8101<br/>(Konsument zdarzenia)"]
-    P -->|"4. basic_publish (parcel.placed)"| EX[["Exchange: pawoom.events<br/>(topic, durable)"]]
-    EX -->|"Binding: parcel.placed"| Q[("Queue: locker.parcel-events<br/>(durable)")]
+    G -->|"2. POST /parcels"| P["Parcel Service :8102 (Producent)"]
+    P -->|"3. GET /lockers/KRK-1024"| L["Locker Service :8101 (Konsument)"]
+    P -->|"4. basic_publish (parcel.placed)"| EX["Exchange: pawoom.events (topic)"]
+    EX -->|"Binding: parcel.placed"| Q[("Queue: locker.parcel-events")]
     Q -->|"5. basic_get + basic_ack"| L
-    L -->|"6. Zapis + DEL cache"| DB[("SQLite + Redis<br/>(zasoby z LAB2)")]
+    L -->|"6. Zapis + DEL cache"| DB[("SQLite + Redis (LAB2)")]
     G -.->|"fetch-registry"| E["Eureka :8761"]
     P -.->|"rejestracja"| E
     L -.->|"rejestracja"| E
