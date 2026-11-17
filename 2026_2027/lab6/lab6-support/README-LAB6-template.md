@@ -48,3 +48,10 @@
 | Do uzupełnienia (2) | | | |
 
 - Zakres wykorzystania narzędzi AI oraz sposób samodzielnej weryfikacji konfiguracji (albo „nie korzystano”):
+
+### Podsumowanie architektury projektu semestralnego (LAB1–LAB6)
+
+- Rozliczenie wymaganych mikrousług na osobę (wskazanie co najmniej dwóch różnych mikrousług na każdą osobę wraz z ich agregatami DDD i właścicielami danych):
+- Sposób zapewnienia wysokiej spójności (*cohesion*) i luźnego sprzężenia (*coupling*) oraz uniknięcia antywzorca monolitu rozproszonego i nadmiernego współdzielenia modeli (*DRY*):
+- Zestawienie komunikacji synchronicznej (API Gateway + Eureka) oraz asynchronicznej (RabbitMQ + Saga w wariancie choreografii):
+- Sposób ewolucji/wersjonowania kontraktu API, zastosowania wzorca *Strangler Fig* za bramką oraz proponowany przebieg potoku CI/CD i wdrożenia na `Kubernetes`:

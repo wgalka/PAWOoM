@@ -15,14 +15,15 @@ W tym ćwiczeniu należy zrealizować szósty, ostatni temat laboratoryjny z syl
 
 Po wykonaniu laboratorium należy umieć:
 
-- wyjaśnić różnicę pomiędzy maszyną fizyczną, maszyną wirtualną a kontenerem oraz wskazać rolę lokalnego `Docker Compose` i produkcyjnej orkiestracji w `Kubernetes`,
+- wyjaśnić różnicę pomiędzy maszyną fizyczną, maszyną wirtualną a kontenerem, porównać modele **IaaS, CaaS, PaaS i SaaS** oraz wskazać odwzorowanie lokalnego `Docker Compose` na obiekty produkcyjnej orkiestracji w `Kubernetes`,
 - przygotować powtarzalny plik `Dockerfile` oraz `.dockerignore` dla mikrousługi Python/FastAPI z wykorzystaniem warstw pamięci podręcznej i nieuprzywilejowanego użytkownika,
 - zastosować budowanie wieloetapowe (*multi-stage build*) dla komponentów JVM (Spring Cloud Gateway i Eureka Server), oddzielając środowisko kompilacji Mavena od lekkiego obrazu uruchomieniowego JRE,
 - skonfigurować komunikację wewnątrz sieci Docker Compose po nazwach DNS usług (`eureka`, `redis`, `rabbitmq`, nazwy kontenerowe usług w `INSTANCE_HOST`) zamiast adresów `127.0.0.1`,
 - odizolować porty mikrousług, bazy cache i brokera wewnątrz sieci kontenerowej (`expose`), publikując na zewnątrz (`ports`) wyłącznie wejściowy port bramki API Gateway (oraz opcjonalnie panele diagnostyczne),
 - zachować trwałość bazy danych SQLite z LAB2 poza cyklem życia kontenera przy użyciu nazwanego wolumenu (`volumes`),
 - skonfigurować kontrole zdrowia (`healthcheck`) oraz kolejność startu kontenerów (`depends_on: condition: service_healthy`),
-- zweryfikować kompletny system testami integracyjnymi i przygotować końcową dokumentację projektu zgodnie z wymaganiami zaliczeniowymi sylabusa (60% kod / 40% dokumentacja).
+- ocenić architekturę końcową projektu pod kątem spójności (*cohesion*), sprzężenia (*coupling*), unikania antywzorca monolitu rozproszonego, pułapki *DRY*, ewolucji kontraktu oraz wzorca migracji *Strangler Fig*,
+- zweryfikować kompletny system testami integracyjnymi i przygotować końcową dokumentację projektu zgodnie z wymaganiami zaliczeniowymi sylabusa (60% kod / 40% dokumentacja, minimum dwie różne mikrousługi na osobę).
 
 ### Powiązanie z efektami kształcenia
 
@@ -30,7 +31,7 @@ Po wykonaniu laboratorium należy umieć:
 |---|---|---|
 | EK_04 — projektowanie systemu z kilku mikrousług i skomunikowanie wszystkich komponentów podstawowych | Zintegrowanie wszystkich komponentów (brama, rejestr usług, dwie mikrousługi, baza danych, cache Redis, broker RabbitMQ) w jednym środowisku kontenerowym | Działające środowisko `compose.yaml`, przechodzące testy end-to-end i finalny diagram architektury |
 | EK_03 — implementacja funkcjonalności z wykorzystaniem dokumentacji | Opracowanie plików `Dockerfile`, `.dockerignore` oraz definicji `compose.yaml` (sieci, wolumeny, `healthcheck`) na podstawie oficjalnej dokumentacji | Zbudowane obrazy, działające kontenery oraz opis dwóch źródeł dokumentacji w README |
-| EK_01 — rozumienie pojęć architektury mikrousługowej | Porównanie maszyn wirtualnych i kontenerów, wzorców Monorepo i Multirepo, roli CI/CD oraz podstaw Kubernetes | Poprawne wyjaśnienie pojęć oraz architektury wdrożeniowej podczas odbioru |
+| EK_01 — rozumienie pojęć architektury mikrousługowej | Porównanie maszyn wirtualnych, kontenerów i modeli PaaS/SaaS, wzorców Monorepo/Multirepo, *Strangler Fig*, pułapki *DRY*, roli CI/CD oraz podstaw Kubernetes | Poprawne wyjaśnienie pojęć oraz architektury wdrożeniowej podczas odbioru końcowego |
 | EK_02 — dobór i wykorzystanie narzędzi | Wykorzystanie silnika Docker, Docker Compose, obrazów wieloetapowych, sieci i wolumenów kontenerowych | Powtarzalne uruchomienie całego systemu jednym poleceniem i weryfikacja stanu kontenerów |
 | EK_05 — analiza wyzwań, jakości i ograniczeń rozwiązania | Weryfikacja trwałości danych przy odtworzeniu kontenera, izolacji sieciowej portów oraz czasu gotowości zależności | Udokumentowane wyniki eksperymentów kontenerowych i ocena ograniczeń |
 
@@ -68,7 +69,7 @@ Proponowany podział 120 minut zajęć:
 
 ## 3. Pojęcia konteneryzacji i orkiestracji mikrousług
 
-### Maszyny fizyczne, maszyny wirtualne i kontenery
+### Maszyny fizyczne, maszyny wirtualne, kontenery oraz modele IaaS, CaaS, PaaS i SaaS
 
 Zgodnie z problematyką wykładową sylabusa należy rozróżnić trzy poziomy izolacji środowiska uruchomieniowego:
 
@@ -78,6 +79,13 @@ Zgodnie z problematyką wykładową sylabusa należy rozróżnić trzy poziomy i
 | **Narzut zasobów i rozmiar** | Brak narzutu wirtualizacji, trudne dzielenie zależności | Duży (gigabajty obrazu, osobny RAM dla każdego systemu gościa) | Niski (dziesiątki lub setki megabajtów, współdzielone jądro systemu) |
 | **Czas uruchomienia** | Minuty | Od kilkunastu sekund do kilku minut | Ułamki sekund do kilku sekund |
 | **Powtarzalność środowiska** | Niska (błędy wynikające z różnic wersji bibliotek i konfiguracji w systemie gospodarza) | Wysoka, lecz kosztowna w budowaniu i dystrybucji | Bardzo wysoka — obraz zawiera dokładne wersje języka, bibliotek i zależności aplikacji |
+
+W praktyce produkcyjnej skonteneryzowane mikrousługi wdraża się w jednym z czterech modeli usług chmurowych:
+
+- **IaaS (*Infrastructure as a Service*)** — dostawca udostępnia wirtualne serwery, sieć i pamięć masową, natomiast zespół inżynierski samodzielnie zarządza systemem operacyjnym, silnikiem kontenerowym i aktualizacjami bezpieczeństwa,
+- **CaaS (*Containers as a Service*)** — warstwa pośrednia pomiędzy IaaS a PaaS, umożliwiająca wdrażanie i orkiestrację kontenerów (np. zarządzane klastry Kubernetes lub usługi uruchamiające kontenery bez zarządzania maszynami wirtualnymi),
+- **PaaS (*Platform as a Service*)** — platforma uruchamiająca kod lub obrazy aplikacji oraz dostarczająca zarządzane komponenty infrastruktury (np. zarządzana baza danych, zarządzany Redis lub RabbitMQ), co zdejmuje z zespołu obowiązek administracji serwerami,
+- **SaaS (*Software as a Service*)** — kompletne oprogramowanie udostępniane przez sieć (w architekturze mikrousługowej często występuje jako **oprogramowanie zewnętrzne** integrowane przez API HTTP lub webhooki, np. zewnętrzni dostawcy płatności, uwierzytelniania OAuth2/OIDC czy bramek SMS/e-mail).
 
 ### Budowa obrazu, warstwy i budowanie wieloetapowe (`Dockerfile`)
 
@@ -129,13 +137,49 @@ flowchart LR
     S1 --> VOL
 </pre>
 
-### Monorepo a Multirepo, CI/CD oraz Docker Compose a Kubernetes
+### Od `Docker Compose` do `Kubernetes` i skalowania horyzontalnego
 
-W kontekście wdrażania systemów mikrousługowych należy uporządkować pojęcia z sylabusa:
+`Docker Compose` służy do deklaratywnego uruchamiania wielu kontenerów na **jednej maszynie** (lokalnej lub testowej). W środowiskach produkcyjnych do orkiestracji kontenerów na klastrze wielu serwerów stosuje się **Kubernetes**. Każdy element konfigurowany na tym laboratorium w pliku `compose.yaml` ma bezpośredni odpowiednik w architekturze Kubernetes:
 
-- **Monorepo vs Multirepo:** rozwijany na laboratoriach projekt wykorzystuje wzorzec **Monorepo** — wszystkie mikrousługi (`service-a`, `service-b`), komponent `gateway` oraz wspólny plik `compose.yaml` znajdują się w jednym repozytorium Git, co ułatwia spójne wersjonowanie (tagi `lab1`–`lab6`) oraz testowanie zgodności usług po zmianach zapisanych w jednym commicie. W dużych organizacjach stosuje się również **Multirepo** (osobne repozytorium i osobny potok CI/CD dla każdej mikrousługi), co zwiększa autonomię zespołów, ale wymaga osobnej koordynacji wersji kontraktów API.
-- **Rola CI/CD (*Continuous Integration / Continuous Delivery*):** w zautomatyzowanym potoku CI każda zmiana kodu uruchamia najpierw szybkie testy jednostkowe z atrapami (`MemoryRedis`, `FakeEurekaClient`, `InMemoryEventBroker`), następnie buduje obrazy kontenerowe (`docker build`) i wykonuje testy integracyjne na uruchomionym środowisku kontenerowym.
-- **Docker Compose vs Kubernetes:** `Docker Compose` służy do deklaratywnego uruchamiania wielu kontenerów na **jednej maszynie** (lokalnej lub testowej). W środowiskach produkcyjnych do zarządzania kontenerami na klastrze wielu serwerów stosuje się orkiestratory takie jak **Kubernetes**, gdzie podstawową jednostką wdrożenia jest **Pod**, liczbą replik i aktualizacjami zarządza **Deployment**, a stabilną adresację sieciową i równoważenie obciążenia zapewnia obiekt **Service** oraz **Ingress / Gateway API**.
+| Element w `compose.yaml` (LAB6) | Odpowiednik w `Kubernetes` | Rola w klastrze produkcyjnym |
+|---|---|---|
+| Definicja usługi aplikacyjnej (`locker-service`, `parcel-service`) | `Pod` oraz `Deployment` | `Pod` stanowi najmniejszą jednostkę wdrożeniową (jeden lub więcej ściśle powiązanych kontenerów ze wspólnym adresem IP), a `Deployment` deklaratywnie utrzymuje zadaną liczbę replik (`replicas`) i realizuje bezprzestojowe aktualizacje (*Rolling Update*) |
+| Sieć wewnętrzna Compose oraz dyrektywa `expose` | `Service` (`ClusterIP`) | Zapewnia stabilną wewnętrzną nazwę DNS oraz wirtualny adres IP równoważący ruch pomiędzy dynamicznie zmieniającymi się replikami Podów |
+| Publikacja punktu wejścia bramki (`ports: "127.0.0.1:8080:8080"`) | `Ingress` / `Gateway API` (oraz `Service LoadBalancer`) | Zarządza ruchem HTTP/HTTPS przychodzącym z zewnątrz klastra i kieruje go do wewnętrznych usług lub bramki API |
+| Zmienne środowiskowe (`environment`) | `ConfigMap` oraz `Secret` | Oddzielenie jawnej konfiguracji środowiskowej (`ConfigMap`) oraz poufnych haseł i kluczy (`Secret`) od obrazu kontenera |
+| Nazwany wolumen (`volumes: locker_data:/data`) | `PersistentVolume` (`PV`), `PersistentVolumeClaim` (`PVC`) oraz `StatefulSet` | Trwałe przechowywanie stanu baz danych poza cyklem życia pojedynczego Poda i węzła klastra |
+| Kontrola zdrowia (`healthcheck`) | `livenessProbe` oraz `readinessProbe` | `livenessProbe` sprawdza, czy proces nie uległ zawieszeniu i nie wymaga restartu (odpowiednik `/health` z LAB1), natomiast `readinessProbe` sprawdza, czy instancja może już przyjmować ruch biznesowy (odpowiednik `/ready` z LAB2) |
+
+Zastosowanie dyrektywy `expose` (zamiast przypisywania stałego portu hosta `8102:8102`) oraz unikanie stałej nazwy `container_name` dla usług bezstanowych pozwala również na **elastyczne skalowanie horyzontalne (*horizontal scaling*)** — uruchomienie wielu równoległych instancji tej samej usługi (np. `docker compose up -d --scale parcel-service=2`), które rejestrują się w Eurece pod tą samą nazwą logiczną `PARCEL-SERVICE` i obsługują ruch rozdzielany przez `lb://PARCEL-SERVICE` w bramce API Gateway.
+
+### Synteza wzorców architektonicznych przedmiotu na przykładzie ukończonego systemu
+
+Na ostatnich zajęciach laboratoryjnych należy podsumować, w jaki sposób zbudowany w LAB1–LAB6 system realizuje kluczowe zagadnienia projektowe z sylabusa:
+
+1. **Spójność (*Cohesion*), sprzężenie (*Coupling*), prawo Conwaya i antywzorzec monolitu rozproszonego (*Distributed Monolith*):**
+   - **Wysoka spójność (*High Cohesion*)** oznacza, że każda mikrousługa skupia blisko powiązane reguły i dane jednego wycinka domeny (np. `Locker Service` zarządza wyłącznie stanem paczkomatów i skrytek).
+   - **Luźne sprzężenie (*Loose Coupling*)** oznacza, że zmiana wewnętrznej implementacji jednej usługi nie wymusza zmiany drugiej, o ile zachowany jest publiczny kontrakt HTTP/AMQP. Zgodnie z **prawem Conwaya** architektura systemu odzwierciedla strukturę komunikacji zespołów — granice usług powinny odpowiadać granicom odpowiedzialności zespołów, aby ograniczyć koszt koordynacji.
+   - **Monolit rozproszony (*Distributed Monolith*)** to antywzorzec, w którym system jest fizycznie podzielony na wiele kontenerów i repozytoriów, lecz usługi współdzielą te same tabele bazy danych, wymagają synchronicznych łańcuchów wywołań dla każdej operacji i muszą być wdrażane jednocześnie, łącząc wady monolitu z narzutem sieciowym mikrousług.
+
+2. **Domain-Driven Design (DDD), Agregaty (*Aggregates*) i *Event Storming* w architekturze z LAB1–LAB5:**
+   - W technice **Event Storming** modelowanie domeny rozpoczyna się od identyfikacji **Zdarzeń domenowych** (faktów dokonanych w czasie przeszłym, np. `ParcelPlaced` w LAB5), wyzwalających je **Poleceń (*Commands*)** (żądań `POST`/`PATCH` kierowanych przez API Gateway w LAB4), **Aktorów** oraz **Reguł biznesowych (Polityk)** (LAB1).
+   - **Agregat (*Aggregate*)** stanowi spójną granicę transakcyjną obiektów domenowych (np. paczkomat i jego skrytki), chronioną przez korzeń agregatu (*Aggregate Root*). Modyfikacja stanu wewnątrz jednego agregatu odbywa się atomowo w lokalnej transakcji bazy danych SQLite (LAB2), natomiast koordynacja pomiędzy różnymi agregatami w odrębnych kontekstach (*Bounded Contexts*) odbywa się przez zdarzenia domenowe i wzorzec **Saga** (LAB5).
+
+3. **Wzorzec *Monorepo* a *Multirepo*, zasada *DRY* (*Do not Repeat Yourself*) i modele współdzielone (*Shared Models*):**
+   - Rozwijany na laboratoriach projekt wykorzystuje **Monorepo** — wszystkie mikrousługi (`service-a`, `service-b`), komponent `gateway` oraz plik `compose.yaml` znajdują się w jednym repozytorium Git, co ułatwia spójne wersjonowanie (tagi `lab1`–`lab6`) oraz testowanie zgodności usług po zmianach zapisanych w jednym commicie. W dużych organizacjach stosuje się również **Multirepo** (osobne repozytorium i niezależny potok wdrożeniowy dla każdej usługi).
+   - Należy rozróżnić współdzielenie kodu technicznego od współdzielenia modelu domenowego: wydzielenie cienkich adapterów technicznych (np. `eureka.py`, `messaging.py`) jest użyteczne, natomiast mechaniczne stosowanie zasady **DRY (*Do not Repeat Yourself*)** poprzez współdzielenie klas encji bazodanowych i modeli domenowych pomiędzy usługami tworzy ukryte sprzężenie i blokuje niezależne wdrożenia. Każda mikrousługa powinna posiadać własną, niezależną reprezentację danych w granicach swojego kontekstu.
+
+4. **Kontrakty API, formaty serializacji, wersjonowanie i potok CI/CD (*Continuous Integration / Continuous Delivery*):**
+   - Komunikacja między usługami opiera się na jawnie zdefiniowanych kontraktach i formatach serializacji (w projekcie: tekstowy format **JSON** przez HTTP oraz AMQP; w systemach o wysokich wymaganiach wydajnościowych stosuje się również formaty binarne ze schematem, np. *Protocol Buffers* w gRPC lub *Avro*).
+   - **Zmiany kontraktu** należy wprowadzać w sposób kompatybilny wstecznie (dodawanie opcjonalnych pól zamiast usuwania lub zmiany typu istniejących pól, zgodnie z prawem Postela z LAB5). Gdy konieczna jest zmiana niekompatybilna (*breaking change*), stosuje się **wersjonowanie kontraktu** (np. równoległe utrzymywanie w bramce API Gateway trasy `/api/v1/rooms` oraz `/api/v2/rooms`).
+   - **Wczesne wykrywanie zmian kontraktu** realizuje zautomatyzowany potok **CI/CD**, który przy każdym commicie wykonuje trzy etapy:
+     1. szybkie testy jednostkowe i komponentowe z atrapami (`MemoryRedis`, `FakeEurekaClient`, `InMemoryEventBroker`),
+     2. budowanie obrazów kontenerowych (`docker compose build`),
+     3. uruchomienie pełnego stosu (`docker compose up -d`) i wykonanie testów integracyjnych oraz kontraktowych przez bramkę API Gateway (`pytest tests/integration -q`).
+
+5. **Migracja monolitu do mikrousług (wzorzec *Strangler Fig*) oraz modele interfejsów użytkownika:**
+   - **Wzorzec *Strangler Fig*:** przy migracji istniejącego systemu monolitycznego nie przepisuje się całej aplikacji jednocześnie. Przed monolitem umieszcza się **API Gateway** (jak w LAB4/LAB6), a następnie stopniowo wydziela kolejne obszary funkcjonalne do nowych mikrousług w kontenerach, przełączając w konfiguracji bramki wybrane trasy (np. `/api/parcels/**`) z dotychczasowego monolitu na nową usługę `lb://PARCEL-SERVICE` w sposób przezroczysty dla klientów zewnętrznych.
+   - **Modele interfejsów użytkownika wobec mikrousług:** warstwa prezentacji może być zbudowana jako **frontend monolityczny** (jedna aplikacja webowa komunikująca się z API Gateway), zestaw niezależnie wdrażanych **mikrofrontendów** przypisanych do domen biznesowych, z użyciem **wzorca bramy agregującej** (łączącej odczyty z kilku usług w jedną odpowiedź) lub dedykowanych bramek **BFF (*Backend for Frontend*)** dostosowanych osobno do potrzeb aplikacji webowej i mobilnej.
 
 ---
 
@@ -296,14 +340,17 @@ Następnie należy wykonać i udokumentować sześć scenariuszy weryfikacyjnych
 | **5. Trwałość danych na wolumenie po odtworzeniu kontenerów** | Utworzenie/zmiana rekordu przez bramkę, wykonanie `docker compose down`, a następnie `docker compose up -d` i ponowny odczyt rekordu przez bramkę | Rekord zapisany w SQLite na nazwanym wolumenie przetrwał usunięcie i ponowne utworzenie kontenerów (mimo że cache w Redis uległ wyczyszczeniu i pierwszy odczyt zwraca `X-Cache: MISS`) |
 | **6. Restart pojedynczego kontenera usługi** | Wykonanie `docker compose restart <nazwa-uslugi>`, sprawdzenie `docker compose logs --tail=30 <nazwa-uslugi>` i ponowny odczyt przez bramkę | Kontener uruchamia się ponownie, odnawia rejestrację w Eurece i wznawia obsługę żądań bez restartu pozostałych kontenerów |
 
-### Krok 5. Uruchomienie testów automatycznych i finalizacja dokumentacji projektu
+### Krok 5. Uruchomienie testów automatycznych i finalizacja dokumentacji projektu semestralnego
 
 Należy uruchomić:
 
 1. **Testy jednostkowe usług (z LAB1–LAB5)** — potwierdzając, że nadal przechodzą w izolacji,
 2. **Testy integracyjne przez bramkę (`pytest tests/integration -q`)** — wykonywane na komputerze gospodarza i wysyłające żądania do usług w kontenerach uruchomionych przez `docker compose up -d`.
 
-Następnie należy uzupełnić główny plik `README.md` projektu o sekcję LAB6 na podstawie szablonu `README-LAB6-template.md` oraz upewnić się, że cała dokumentacja projektu z LAB1–LAB6 tworzy spójną całość gotową do oceny końcowej.
+Następnie należy uzupełnić główny plik `README.md` projektu o sekcję LAB6 na podstawie szablonu `README-LAB6-template.md` oraz upewnić się, że całe repozytorium i dokumentacja projektu z LAB1–LAB6 spełniają wszystkie wymagania końcowej oceny projektu z sylabusa (pełny wzorzec dokumentacji, wymagane diagramy architektury i instrukcja spakowania projektu do pliku ZIP znajdują się w dokumencie **[Instrukcja przygotowania, udokumentowania i spakowania projektu końcowego]({{ '/2026_2027/projekt.html' | relative_url }})**):
+
+- **Wymaganie indywidualnego zakresu mikrousług (Sylabus pkt 4.2):** każda osoba realizująca projekt musi wykazać implementację **co najmniej dwóch różnych mikrousług** (czyli minimum dwóch usług przy pracy indywidualnej oraz minimum czterech usług przy pracy w dwuosobowej parze — po dwie usługi przypisane i udokumentowane dla każdej osoby) wraz ze wszystkimi wymaganymi komponentami podstawowymi systemu (baza danych, cache Redis, rejestr Eureka, bramka API Gateway, broker RabbitMQ oraz orkiestracja Docker Compose).
+- **Podsumowanie architektury systemu z LAB1–LAB6:** w dokumentacji końcowej należy krótko podsumować granice kontekstów (DDD) i agregatów, zastosowane kontrakty synchroniczne i asynchroniczne, sposób uniknięcia antywzorca monolitu rozproszonego i nadmiernego współdzielenia modeli (*DRY*) oraz wskazać, w jaki sposób bramka API Gateway pozwoliłaby zastosować wzorzec *Strangler Fig* lub wersjonowanie kontraktu API.
 
 ---
 
@@ -340,7 +387,8 @@ Każda osoba powinna umieć samodzielnie odpowiedzieć na pytania:
 3. Dlaczego adres `http://127.0.0.1:8761` nie działa z wnętrza kontenera mikrousługi i jaką wartość należy nadać zmiennym `EUREKA_SERVER_URL` oraz `INSTANCE_HOST`?
 4. Czym różni się dyrektywa `ports` od `expose` w pliku `compose.yaml` i jak wpływa na bezpieczeństwo architektury z bramką API Gateway?
 5. Dlaczego bez nazwanego wolumenu dane w SQLite znikają po `docker compose down`, mimo że nie znikają po samym `docker compose restart`?
-6. Jaka jest różnica pomiędzy lokalnym `Docker Compose` a orkiestracją kontenerów w `Kubernetes`?
+6. Jakie obiekty w `Kubernetes` odpowiadają usługom, dyrektywom `expose` / `ports`, zmiennym środowiskowym, wolumenom oraz sekcji `healthcheck` z pliku `compose.yaml`?
+7. Na czym polega antywzorzec *monolitu rozproszonego*, pułapka nadmiernego *DRY* między mikrousługami oraz w jaki sposób skonfigurowana bramka API Gateway umożliwia migrację monolitu wzorcem *Strangler Fig*?
 
 ### Kryteria oceny etapu LAB6
 
@@ -370,6 +418,8 @@ Punktacja zachowuje proporcję z sylabusa przedmiotu: **60 punktów za kod** ora
 
 ## 8. Oznaczenie i przekazanie końcowej wersji projektu (LAB6)
 
+Szczegółowa instrukcja przygotowania przekrojowej dokumentacji całego systemu, wzorcowe diagramy architektury (kontenerowej, synchronicznej, asynchronicznej oraz DDD) oraz procedura oczyszczenia i spakowania projektu do pliku `.zip` znajdują się w osobnym dokumencie: **[Instrukcja przygotowania, udokumentowania i spakowania projektu końcowego (projekt.md)]({{ '/2026_2027/projekt.html' | relative_url }})**.
+
 Przed zatwierdzeniem końcowej wersji repozytorium należy zatrzymać kontenery i upewnić się, że w drzewie roboczym nie ma lokalnych baz danych, katalogów `.venv/` ani `target/`:
 
 ```powershell
@@ -394,3 +444,11 @@ Podczas realizacji zadania należy wykorzystać co najmniej dwa źródła z ofic
 - [Control startup and shutdown order in Compose](https://docs.docker.com/compose/how-tos/startup-order/) — sterowanie kolejnością uruchamiania kontenerów za pomocą `depends_on` i `condition: service_healthy`.
 - [Networking in Compose](https://docs.docker.com/compose/how-tos/networking/) — rozwiązywanie nazw DNS usług w domyślnej sieci `Docker Compose`.
 - [Persist the DB — Docker Volumes](https://docs.docker.com/get-started/docker-concepts/running-containers/persisting-container-data/) — zachowywanie trwałych danych poza cyklem życia kontenera.
+
+---
+
+## 10. Podsumowanie i oddanie projektu semestralnego
+
+Po ukończeniu LAB6 należy przygotować finalną dokumentację oraz archiwum `.zip` projektu zgodnie z wytycznymi opisanymi w dokumencie:
+
+- **[Projekt końcowy — instrukcja przygotowania dokumentacji, diagramów architektury i spakowania projektu do oddania]({{ '/2026_2027/projekt.html' | relative_url }})**

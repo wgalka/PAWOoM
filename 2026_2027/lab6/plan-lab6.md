@@ -6,10 +6,11 @@ Aktualny zakres zadań, kryteria oceny oraz instrukcję krok po kroku dla studen
 
 Laboratorium realizuje szósty temat ćwiczeń laboratoryjnych z sylabusa: **„Konteneryzacja mikrousług przy użyciu silnika Docker”** oraz wiąże praktyczną implementację z zagadnieniami wykładowymi:
 
-- maszyny fizyczne, maszyny wirtualne i kontenery,
+- maszyny fizyczne, maszyny wirtualne, kontenery oraz modele chmurowe (IaaS, CaaS, PaaS, SaaS),
 - budowanie warstwowe obrazów (`Dockerfile`), obrazy wieloetapowe (*multi-stage*) oraz `.dockerignore`,
 - izolacja sieciowa, rozwiązywanie nazw DNS w sieci kontenerowej oraz trwałość danych na wolumenach,
-- wzorce Monorepo i Multirepo, rola CI/CD oraz porównanie `Docker Compose` z orkiestracją w `Kubernetes`.
+- odwzorowanie elementów `Docker Compose` na obiekty `Kubernetes` (`Pod`, `Deployment`, `Service`, `Ingress`, `ConfigMap`, `PVC`, sondy zdrowia) oraz skalowanie horyzontalne,
+- synteza wzorców z sylabusa na przykładzie ukończonego projektu: DDD (Agregaty, *Event Storming*), spójność i sprzężenie, antywzorzec monolitu rozproszonego, Monorepo vs Multirepo a pułapka *DRY*, wersjonowanie kontraktu API i potok CI/CD, migracja wzorcem *Strangler Fig* oraz modele interfejsów użytkownika (mikrofrontendy, brama agregująca, BFF).
 
 Ćwiczenie integruje wszystkie wcześniejsze etapy projektu w jedno powtarzalne środowisko uruchomieniowe:
 
